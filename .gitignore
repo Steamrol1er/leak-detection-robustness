@@ -1,0 +1,7 @@
+data/scenarios*/
+data/smoke/
+results*/
+docs/
+CLAUDE.md
+__pycache__/
+*.pyc
