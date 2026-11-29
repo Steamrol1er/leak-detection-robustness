@@ -36,8 +36,8 @@ def modality_dropout(x, groups, p, rng):
 def corrupt(x, cfg, gen):
     """Training-time corruption so the detector sees imperfect data: per window, with
     probability p, random missing readings, a contiguous gap on one channel, and noise.
-    Severity is drawn per window up to the configured maxima. Drift is never used here,
-    so it stays an unseen degradation at test time."""
+    Severity is drawn per window up to the configured maxima. Drift (drift_max) and frozen
+    sensors (freeze_p) are off unless configured, so in the main regimes they stay unseen."""
     tc = cfg["training"].get("corruption") or {}
     if tc.get("p", 0) <= 0:
         return x
@@ -64,6 +64,14 @@ def corrupt(x, cfg, gen):
         bias = (2 * torch.rand(N, generator=gen) - 1) * tc["drift_max"]
         dsel = torch.zeros((N, C, 1)); dsel[torch.arange(N), dch] = 1
         v = v + hit * dsel * bias[:, None, None]
+    if tc.get("freeze_p", 0) > 0:  # frozen sensor: one channel held at its value from a random step; the mask still says observed
+        fz = hit * (torch.rand((N, 1, 1), generator=gen) < tc["freeze_p"]).float()
+        fch = torch.randint(0, C, (N,), generator=gen)
+        fs = torch.randint(0, W, (N,), generator=gen)
+        held = v[torch.arange(N), fch, fs]
+        fsel = torch.zeros((N, C, 1)); fsel[torch.arange(N), fch] = 1
+        fr = fz * fsel * (t[None] >= fs[:, None]).float()[:, None, :]
+        v = v * (1 - fr) + fr * held[:, None, None]
     return torch.cat([v * m, m], 1)
 
 

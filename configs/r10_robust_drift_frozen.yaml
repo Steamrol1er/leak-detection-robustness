@@ -1,0 +1,139 @@
+contrastive:
+  epochs: 40
+  jitter_std: 0.03
+  proj_dim: 32
+  scale_range:
+  - 0.9
+  - 1.1
+  shift_max_steps: 6
+  temperature: 0.2
+data:
+  baseline_days: 3
+  eval_stride: 2
+  label_fractions:
+  - 1.0
+  split:
+  - 0.6
+  - 0.2
+  - 0.2
+  train_stride: 4
+  window_steps: 48
+evaluation:
+  alarm_budget_per_day: 0.05
+  alarm_consecutive: 3
+  degradations:
+    block_gap_hours: 12
+    block_gaps:
+    - 0.1
+    - 0.3
+    - 0.5
+    clean:
+    - 0
+    common_outage:
+    - 0.1
+    - 0.3
+    - 0.5
+    drift:
+    - 0.5
+    - 1.0
+    - 2.0
+    drift_inlet:
+    - 2.0
+    drift_node:
+    - 2.0
+    flatline:
+    - 1
+    - 3
+    gaussian_noise:
+    - 0.1
+    - 0.25
+    - 0.5
+    - 1.0
+    modality_loss:
+    - pressure
+    - flow
+    random_missing:
+    - 0.1
+    - 0.3
+    - 0.5
+  fill_variants:
+  - zero_nomask
+  - ffill_mask
+  - ffill_nomask
+  missing_fill: zero
+experiment:
+  results_dir: results_robust
+  seeds:
+  - 0
+  - 1
+  - 2
+  - 3
+  - 4
+generation:
+  base_inp: data/base/Hanoi_CMH_base.inp
+  days: 28
+  incipient_update_hours: 2
+  leak_diameter_m:
+  - 0.02
+  - 0.2
+  leak_onset_days:
+  - 7
+  - 24
+  leak_probability: 0.6
+  leak_types:
+  - abrupt
+  - incipient
+  minimum_pressure_m: 0.0
+  n_scenarios: 300
+  out_dir: data/scenarios
+  required_pressure_m: 20.0
+  step_minutes: 30
+  uncertainty_levels:
+  - 0.0
+  - 0.05
+  - 0.1
+  - 0.15
+  - 0.2
+  workers: 12
+model:
+  channels:
+  - 32
+  - 64
+  - 64
+  embed_dim: 64
+  kernel_sizes:
+  - 7
+  - 5
+  - 3
+seed: 2026
+sensors:
+  flow_links:
+  - '1'
+  - '2'
+  - '20'
+  pressure_nodes:
+  - '13'
+  - '17'
+  - '22'
+  - '27'
+  - '31'
+training:
+  batch_size: 256
+  corruption:
+    drift_max: 2.0
+    freeze_p: 0.5
+    gap_max_steps: 24
+    missing_max: 0.5
+    noise_max: 0.5
+    p: 0.5
+  epochs: 30
+  lr: 0.001
+  patience: 6
+  pos_weight: auto
+  weight_decay: 0.0001
+variants:
+  methods:
+  - supervised
+  modalities:
+  - both
+  modality_dropout_p: 0.3
