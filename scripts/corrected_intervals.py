@@ -7,6 +7,7 @@ t-test of Nadeau and Bengio (2003, Machine Learning 52, 239-281) replaces the va
 Each block also reports the uncorrected interval, which must reproduce the number currently in the paper.
 Run: python scripts/corrected_intervals.py  ->  results_r5/corrected_intervals.json
 """
+import glob
 import json
 import os
 import sys
@@ -17,7 +18,6 @@ from scipy import stats
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-sys.path.insert(0, os.path.join(ROOT, "..", "..", "paper_revision"))
 import analyse_round5 as A  # noqa: E402
 
 J, N_TEST, N_TRAIN = 5, 60, 180
@@ -33,6 +33,29 @@ def ci(x, level=0.95, corr=1.0):
 
 def both(x, level=0.95):
     return dict(naive=ci(x, level), corrected=ci(x, level, NB))
+
+
+RUNS = {"standard": "results_r5/standard", "robust": "results_r5/robust"}
+BASE_CONDS = {"clean", "gaussian_noise", "random_missing", "block_gaps", "drift", "modality_loss"}  # the original 16
+
+
+def load(run):  # the paper's figure code reads the main runs the same way
+    files = sorted(glob.glob(os.path.join(ROOT, run, "split_*", "raw_results.csv")))
+    df = pd.concat([pd.read_csv(f) for f in files])
+    df = df[df.degradation.isin(BASE_CONDS)]
+    assert len(files) == 5 and len(df) == 960 and df.seed.nunique() == 5, (run, len(files), len(df))
+    return df
+
+
+def ssl_effect(df):
+    """Per seed: loss reduction = dS(supervised) - dS(contrastive), positive = contrastive lost less."""
+    df = df.copy()
+    df["c"] = np.where(df.degradation == "clean", "clean", df.degradation + ":" + df.level.astype(str))
+    clean = df[df.c == "clean"].set_index(["seed", "modality", "label_fraction", "method"]).f1
+    df["dS"] = df.set_index(["seed", "modality", "label_fraction", "method"]).index.map(clean) - df.f1
+    p = df[df.c != "clean"].pivot_table(index=["seed", "modality", "label_fraction", "c"], columns="method", values="dS")
+    e = (p.supervised - p.contrastive).rename("lr").reset_index()
+    return e[~((e.modality != "both") & e.c.str.startswith("modality_loss"))]  # no inputs, or all of them: not a comparison
 
 
 def pair(a, b, col, by):  # as in analyse_round5.main: per-split mean of paired differences over the original conditions
@@ -62,10 +85,8 @@ def main():
                 out[f"ssl_damaged_gain|{arm}|{frac}|{m}"] = both(pair(a, b, m, ["modality", "label_fraction", "cond"]))
 
     # loss-reduction effect: equivalence interval (90%) and the per-comparison "reliable" counts (two standard errors)
-    import make_results_figures as MR
-    for reg, run in MR.RUNS.items():
-        key = "robust" if reg.startswith("Robust") else "standard"
-        e = MR.ssl_effect(MR.load(run))
+    for key, run in RUNS.items():
+        e = ssl_effect(load(run))
         out[f"ssl_loss_equivalence|{key}"] = both(e.groupby("seed").lr.mean(), 0.90)
         s = e.groupby(["modality", "label_fraction", "c"]).lr.agg(["mean", "std", "count"])
         se = s["std"] / np.sqrt(s["count"])
