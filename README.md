@@ -12,7 +12,11 @@ advantage A(d).
 The paper's numbers come from the five-split runs: `scripts/run_round5.py` (configs
 `r5_*.yaml`) and `scripts/analyse_round5.py`, then `scripts/round6.py` to `round9.py` for the
 fault screen, small leaks and the pressure-only switch, and `scripts/rule_baseline.py` for the
-non-learned rules. Generated scenarios and results are not stored here; the scripts recreate
+non-learned rules. `scripts/run_round10.py` and `analyse_round10.py` add drift and frozen
+sensors to robust training, and `scripts/round11.py` runs those detectors behind the second
+drift check (`round11.py train`, `score`, then `analyse`). `scripts/corrected_intervals.py`
+gives the intervals corrected for overlapping test sets, and `scripts/incipient_rescore.py`
+re-scores the incipient leaks. Generated scenarios and results are not stored here; the scripts recreate
 them from the seeds in the configs.
 
 ## What it does
