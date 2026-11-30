@@ -62,6 +62,30 @@ def yearly_demand_pattern(rng, base_dir):
     return dem[:, 0]
 
 
+def add_event(wn, rng, ev, steps):
+    """Leak-like operational event (no leak): `fire` adds ev["n"] temporary draws at random junctions; `demand` adds
+    one permanent new customer at a random junction that follows that junction's own daily pattern.
+    Flows are in m3/h; WNTR works in m3/s."""
+    lo, hi = ev["start_days"]
+    out = []
+    for i in range(ev["n"] if ev["kind"] == "fire" else 1):
+        j = str(rng.choice(wn.junction_name_list))
+        q = float(rng.uniform(*ev["flow_m3h"]))
+        s = int(rng.integers(lo * 48, hi * 48))
+        node = wn.get_node(j)
+        if ev["kind"] == "fire":
+            e = min(steps, s + int(round(rng.uniform(*ev["hours"]) * 2)))
+            pat = np.zeros(steps); pat[s:e] = 1
+        else:
+            e = steps
+            own = np.array(wn.get_pattern(node.demand_timeseries_list[0].pattern_name).multipliers)
+            pat = np.where(np.arange(steps) >= s, own / own.mean(), 0.0)
+        wn.add_pattern(f"EV_{i}", pat.tolist())
+        node.add_demand(q / 3600, f"EV_{i}")
+        out.append(dict(node=j, flow_m3h=q, start_step=s, end_step=e))
+    return out
+
+
 # --------------------------------------------------------------------------- scenario
 def build_scenario(idx, cfg):
     g = cfg["generation"]
@@ -136,6 +160,8 @@ def build_scenario(idx, cfg):
             labels[onset:] = 1
             leak = dict(node=node_name, type=ltype, diameter_m=diam, area_m2=area,
                         onset_step=onset, peak_step=peak)
+        # optional leak-like event, from its own stream so redraws keep it fixed
+        event = add_event(wn, np.random.default_rng([cfg["seed"], idx, 998]), g["event"], steps) if g.get("event") else None
 
         try:
             res = wntr.sim.WNTRSimulator(wn).run_sim()
@@ -158,7 +184,7 @@ def build_scenario(idx, cfg):
                     nodes=wn.junction_name_list, links=wn.link_name_list,
                     pattern_start_step=start,
                     uncertainty=dict(length=u_len, diameter=u_dia, roughness=u_rough, base_demand=u_dem),
-                    leak=leak)
+                    leak=leak, event=event)
         with open(os.path.join(out, f"scenario_{idx:04d}.json"), "w") as f:
             json.dump(meta, f, indent=1, default=float)
         return idx

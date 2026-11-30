@@ -84,7 +84,31 @@ def modality_loss(x, level, rng, groups, **_):
     return x, mask
 
 
+def spikes(x, level, rng, **_):
+    """A `level` share of readings on every sensor jump by 3 to 6 training SDs, either way (outliers)."""
+    hit = rng.random(x.shape) < level
+    size = rng.uniform(3, 6, x.shape) * rng.choice([-1, 1], x.shape)
+    return x + hit * size, np.ones_like(x)
+
+
+def quantise(x, level, rng, **_):
+    """Every reading rounded to steps of `level` training SDs (a coarse logger)."""
+    return np.round(x / level) * level, np.ones_like(x)
+
+
+def clock_lag(x, level, rng, **_):
+    """One random sensor's clock runs `level` hours behind: it reports what it measured that long ago."""
+    c, lag = int(rng.integers(x.shape[1])), int(round(level * 2))  # 30-min steps
+    x = x.copy()
+    x[lag:, c] = x[:-lag, c].copy()
+    x[:lag, c] = x[lag, c]
+    return x, np.ones_like(x)
+
+
 REGISTRY = {
+    "spikes": spikes,
+    "quantise": quantise,
+    "clock_lag": clock_lag,
     "gaussian_noise": gaussian_noise,
     "random_missing": random_missing,
     "block_gaps": block_gaps,
