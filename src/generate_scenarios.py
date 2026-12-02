@@ -65,9 +65,35 @@ def yearly_demand_pattern(rng, base_dir):
 def add_event(wn, rng, ev, steps):
     """Leak-like operational event (no leak): `fire` adds ev["n"] temporary draws at random junctions; `demand` adds
     one permanent new customer at a random junction that follows that junction's own daily pattern.
-    Flows are in m3/h; WNTR works in m3/s."""
+    `ramp` raises every junction's demand linearly by ev["growth"] over ev["ramp_days"] and keeps it there (a heatwave
+    or seasonal rise); `valve` closes ev["n"] pipes for a few hours each, chosen among pipes whose closure leaves every
+    junction connected (valve operations). Flows are in m3/h; WNTR works in m3/s."""
     lo, hi = ev["start_days"]
     out = []
+    if ev["kind"] == "ramp":
+        g, s = float(rng.uniform(*ev["growth"])), int(rng.integers(lo * 48, hi * 48))
+        e = min(steps, s + int(round(rng.uniform(*ev["ramp_days"]) * 48)))
+        f = 1 + g * np.clip((np.arange(steps) - s) / (e - s), 0, 1)
+        for j in wn.junction_name_list:
+            p = wn.get_pattern(wn.get_node(j).demand_timeseries_list[0].pattern_name)
+            p.multipliers = (np.array(p.multipliers) * f).tolist()
+        return [dict(growth=g, start_step=s, end_step=e)]
+    if ev["kind"] == "valve":
+        import networkx as nx
+        from wntr.network import LinkStatus
+        from wntr.network.controls import Control, ControlAction, SimTimeCondition
+        bridges = {frozenset(b) for b in nx.bridges(nx.Graph(wn.to_graph().to_undirected()))}
+        ok = [l for l in wn.pipe_name_list
+              if frozenset((wn.get_link(l).start_node_name, wn.get_link(l).end_node_name)) not in bridges]
+        for i in range(ev["n"]):
+            l = str(rng.choice(ok))
+            s = int(rng.integers(lo * 48, hi * 48))
+            e = min(steps - 1, s + int(round(rng.uniform(*ev["hours"]) * 2)))
+            pipe = wn.get_link(l)
+            for t, st in ((s, LinkStatus.Closed), (e, LinkStatus.Open)):
+                wn.add_control(f"valve_{i}_{t}", Control(SimTimeCondition(wn, "=", t * 1800), ControlAction(pipe, "status", st)))
+            out.append(dict(pipe=l, start_step=s, end_step=e))
+        return out
     for i in range(ev["n"] if ev["kind"] == "fire" else 1):
         j = str(rng.choice(wn.junction_name_list))
         q = float(rng.uniform(*ev["flow_m3h"]))
@@ -160,8 +186,11 @@ def build_scenario(idx, cfg):
             labels[onset:] = 1
             leak = dict(node=node_name, type=ltype, diameter_m=diam, area_m2=area,
                         onset_step=onset, peak_step=peak)
-        # optional leak-like event, from its own stream so redraws keep it fixed
-        event = add_event(wn, np.random.default_rng([cfg["seed"], idx, 998]), g["event"], steps) if g.get("event") else None
+        # optional leak-like event, from its own stream so redraws keep it fixed; pipe closures are redrawn too, since
+        # some closures in this pressure-critical network leave a junction with no positive pressure
+        ev = g.get("event")
+        event = add_event(wn, np.random.default_rng([cfg["seed"], idx, 998] + ([attempt] if ev["kind"] == "valve" else [])),
+                          ev, steps) if ev else None
 
         try:
             res = wntr.sim.WNTRSimulator(wn).run_sim()

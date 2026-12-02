@@ -16,7 +16,9 @@ non-learned rules. `scripts/run_round10.py` and `analyse_round10.py` add drift a
 sensors to robust training, and `scripts/round11.py` runs those detectors behind the second
 drift check (`round11.py train`, `score`, then `analyse`). `scripts/round12.py` tests spikes, coarse
 rounding and a lagging clock, leak-free scenarios with fire-flow draws or a new customer (`round12.py gen`, configs
-`events_*.yaml`), the fused 5% arms with scarce validation labels, and computing cost. `scripts/corrected_intervals.py`
+`events_*.yaml`), the fused 5% arms with scarce validation labels, and computing cost. `scripts/round13.py` tests delayed
+transmission and leak-free scenarios with a heatwave demand rise or valve closures (`round13.py gen`, `score`, then
+`analyse`). `scripts/corrected_intervals.py`
 gives the intervals corrected for overlapping test sets, and `scripts/incipient_rescore.py`
 re-scores the incipient leaks. Generated scenarios and results are not stored here; the scripts recreate
 them from the seeds in the configs.

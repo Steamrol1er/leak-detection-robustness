@@ -114,32 +114,43 @@ def scarce_job(regime, k):
         w.writeheader(); w.writerows(rows)
 
 
-def score_job(k):
-    import pandas as pd
+def scorer(k):
+    """Split k's saved detectors (with the second screen) and both rules. Returns scores(s, x, m) ->
+    ({scorer: (window scores, threshold)}, window labels, window ends, second-screen flags), plus the split setup.
+    Windows come from data.scenario_windows looked up at call time, so round 13 can patch it."""
     import torch
-    from data import load_scenarios, scenario_windows
-    from metrics import alarms, event_metrics, window_metrics
+    import data
     from rule_baseline import fit_rule
     from train import predict_proba
 
     torch.set_num_threads(int(os.environ.get("TORCH_THREADS", 2)))
     cfg, parts, norm, groups, ref = setup(k)
-    stride, k_alarm, step_h = cfg["data"]["eval_stride"], cfg["evaluation"]["alarm_consecutive"], cfg["generation"]["step_minutes"] / 60
+    stride = cfg["data"]["eval_stride"]
     nets = {n: torch.load(p(k), weights_only=False) for n, p in MODEL_PATHS.items()}
     cal2 = R9.calibrate2(parts["val"], norm, groups, cfg, ref)
     rules = {r: fit_rule(cfg, norm, groups, r, parts["val"]) for r in ("night_flow", "six_hour")}
 
     def scores(s, x, m):
-        """{scorer: (window scores, threshold)}, window labels, window ends, second-screen flags for one scenario."""
         m2, flags = R9.screen2(x, m, cal2, ref)
         out = {}
         for n, net in nets.items():
             for v, mm in (("raw", m), ("v2", m2)) if n == "robust" else (("raw", m),):
-                xw, y, ends = scenario_windows(s, norm, cfg, stride, net["keep"], x_override=x, mask_override=mm)
+                xw, y, ends = data.scenario_windows(s, norm, cfg, stride, net["keep"], x_override=x, mask_override=mm)
                 out[n if v == "raw" else "robust_v2"] = (predict_proba(net["model"], xw), net["thr"])
         for r, (fn, thr) in rules.items():
             out[r] = (fn(s, x, m)[0], thr)
         return out, y, ends, flags
+
+    return scores, cfg, parts, norm, groups
+
+
+def score_job(k):
+    import pandas as pd
+    from data import load_scenarios
+    from metrics import alarms, event_metrics, window_metrics
+
+    scores, cfg, parts, norm, groups = scorer(k)
+    stride, k_alarm, step_h = cfg["data"]["eval_stride"], cfg["evaluation"]["alarm_consecutive"], cfg["generation"]["step_minutes"] / 60
 
     rows = []
     for name, level in FAULTS:
