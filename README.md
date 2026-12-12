@@ -24,7 +24,7 @@ then `analyse`). `scripts/round15.py` pretrains the contrastive arm on damaged v
 `scripts/round17.py run` simulates the scenarios again with day-to-day demand variation, then retrains and rescores
 detectors and rules on them. `scripts/round18.py run` repeats the linear probes with a fully frozen encoder.
 `scripts/event_chance.py` and `scripts/round16_small_chance.py` compare event recall with the share of leaks that false
-alarms alone would appear to find. Run
+alarms alone would appear to find, and `scripts/small_leak_twins.py` compares each small leak with the same scenario without it. Run
 `rule_baseline.py` before `analyse_round5.py`, which reads its output. The quick start below is the first, single-split
 version. `scripts/corrected_intervals.py`
 gives the intervals corrected for overlapping test sets, and `scripts/incipient_rescore.py`
