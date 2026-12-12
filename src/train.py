@@ -141,6 +141,8 @@ def train_detector(x_tr, y_tr, x_va, y_va, cfg, seed, encoder=None, groups=None,
     best, best_state, wait = float("inf"), None, 0
     for ep in range(t["epochs"]):
         model.train()
+        if freeze:
+            model.encoder.eval()  # otherwise batch-norm statistics keep adapting to the labelled data
         for b in _batches(len(Xtr), t["batch_size"], rng):
             xb = corrupt(Xtr[b], cfg, gen)  # identical for both arms; no-op unless configured
             if groups and p_drop > 0:

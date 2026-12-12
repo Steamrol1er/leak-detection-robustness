@@ -147,6 +147,16 @@ def build_scenario(idx, cfg):
                 wn.add_pattern(name, pat.tolist())
             ts.pattern_name = name
 
+        # optional day-to-day demand variation shared by the whole network (weather, holidays): one factor per calendar
+        # day, from its own stream so that the leak, pipes and patterns stay those of the scenario without it
+        cv = g.get("daily_demand_cv", 0)
+        if cv:
+            z = np.random.default_rng([cfg["seed"], idx, 997]).normal(size=steps // 48 + 2).clip(-3, 3)
+            day = (start + np.arange(steps)) // 48 - start // 48
+            for j in wn.junction_name_list:
+                p = wn.get_pattern("P_" + j)
+                p.multipliers = (np.array(p.multipliers) * (1 + cv * z[day])).tolist()
+
         # pipe parameter uncertainty, as in LeakDB
         for l in wn.pipe_name_list:
             p = wn.get_link(l)

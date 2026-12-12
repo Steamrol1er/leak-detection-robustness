@@ -4,7 +4,7 @@ Does self-supervised (contrastive) pretraining make a leak detector more robust 
 missing sensor data than ordinary supervised training? And does combining pressure and
 flow sensors help or hurt once sensors start failing?
 
-This is the code behind the simulation study in *Training on damaged data protects simulated
+This is the code behind the simulation study in *With full labels, training on damaged data protects simulated
 leak detectors more than self-supervised pretraining: a review and simulation study*
 (T. Kovalev). It uses the paper's measures: retention R(d), absolute loss ΔS(d) and modality
 advantage A(d).
@@ -19,7 +19,14 @@ rounding and a lagging clock, leak-free scenarios with fire-flow draws or a new 
 `events_*.yaml`), the fused 5% arms with scarce validation labels, and computing cost. `scripts/round13.py` tests delayed
 transmission and leak-free scenarios with a heatwave demand rise or valve closures (`round13.py gen`, `score`, then
 `analyse`). `scripts/round14.py` scores the same detectors on several kinds of damage at once (`round14.py score`,
-then `analyse`). `scripts/corrected_intervals.py`
+then `analyse`). `scripts/round15.py` pretrains the contrastive arm on damaged views over all five splits
+(`round15.py run`, then `analyse`), and `scripts/round16.py` scores the weekday night rule on every test.
+`scripts/round17.py run` simulates the scenarios again with day-to-day demand variation, then retrains and rescores
+detectors and rules on them. `scripts/round18.py run` repeats the linear probes with a fully frozen encoder.
+`scripts/event_chance.py` and `scripts/round16_small_chance.py` compare event recall with the share of leaks that false
+alarms alone would appear to find. Run
+`rule_baseline.py` before `analyse_round5.py`, which reads its output. The quick start below is the first, single-split
+version. `scripts/corrected_intervals.py`
 gives the intervals corrected for overlapping test sets, and `scripts/incipient_rescore.py`
 re-scores the incipient leaks. Generated scenarios and results are not stored here; the scripts recreate
 them from the seeds in the configs.

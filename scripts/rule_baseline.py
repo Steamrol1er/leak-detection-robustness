@@ -51,8 +51,10 @@ def fit_rule(cfg, norm, groups, rule, val):
     def residual(s, x):
         """Inlet flow minus its time-of-day profile from the clean reference days (as utilities compare with history)."""
         clean = norm.scenario(s)[:ref, inlet].reshape(-1, day).mean(0)
+        if rule == "weekday_night":  # each night against the same weekday of the first week (no leak starts before day 7)
+            clean = norm.scenario(s)[:7 * day, inlet]
         x = x.copy()
-        x[:, inlet] -= np.tile(clean, len(x) // day + 1)[:len(x)]
+        x[:, inlet] -= np.tile(clean, len(x) // len(clean) + 1)[:len(x)]
         return x
 
     def raw(s, x, m):
@@ -61,7 +63,13 @@ def fit_rule(cfg, norm, groups, rule, val):
             return score(xw, inlet, C), yw, ends
         clean = norm.scenario(s)[:ref, inlet].reshape(-1, day).mean(0)  # night = the quietest 4 h of the reference profile
         start = int(np.argmin([np.take(clean, range(i, i + 8), mode="wrap").mean() for i in range(day)]))
-        return night_score(xw, ends, inlet, C, (start + np.arange(8)) % day, cfg["data"]["window_steps"]), yw, ends
+        night = (start + np.arange(8)) % day
+        p = night_score(xw, ends, inlet, C, night, cfg["data"]["window_steps"])
+        if rule == "weekday_night":  # a window with no night reading keeps the last valid score instead of "no leak"
+            seen = night_score(np.ones_like(xw) * np.repeat(xw[:, C + inlet:C + inlet + 1], xw.shape[1], 1), ends, inlet, C,
+                               night, cfg["data"]["window_steps"]) > 0
+            p = pd.Series(np.where(seen, p, np.nan)).ffill().fillna(0.0).to_numpy()
+        return p, yw, ends
 
     pv, yv = [], []
     for s in val:
