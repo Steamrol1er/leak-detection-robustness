@@ -23,6 +23,10 @@ then `analyse`). `scripts/round15.py` pretrains the contrastive arm on damaged v
 (`round15.py run`, then `analyse`), and `scripts/round16.py` scores the weekday night rule on every test.
 `scripts/round17.py run` simulates the scenarios again with day-to-day demand variation, then retrains and rescores
 detectors and rules on them. `scripts/round18.py run` repeats the linear probes with a fully frozen encoder.
+`scripts/round19.py run` tests boosted trees, logistic regression, an eight-sensor rule, faults in physical units and
+training on one family of damage. `scripts/round20.py run` pretrains with 600 extra unlabelled scenarios.
+`scripts/round21.py run` repeats the main comparison on the Net3 network (`data/base/Net3_base.inp`, derived from the copy
+shipped with WNTR), and `scripts/round21.py run 4 second large` repeats it with leaks matched in relative size to Hanoi.
 `scripts/event_chance.py` and `scripts/round16_small_chance.py` compare event recall with the share of leaks that false
 alarms alone would appear to find, and `scripts/small_leak_twins.py` compares each small leak with the same scenario without it. Run
 `rule_baseline.py` before `analyse_round5.py`, which reads its output. The quick start below is the first, single-split

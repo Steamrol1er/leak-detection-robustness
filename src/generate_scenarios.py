@@ -170,7 +170,10 @@ def build_scenario(idx, cfg):
         # after a solver failure changes the hydraulics but never the leak itself.
         lrng = np.random.default_rng([cfg["seed"], idx, 999])
         has_leak = lrng.random() < g["leak_probability"]
-        node_name = str(lrng.choice(wn.junction_name_list))
+        # optional: leaks and the pressure check only at junctions with demand (second network, whose pump and tank
+        # connections have no customers and little pressure)
+        served = [j for j in wn.junction_name_list if not g.get("demand_junctions_only") or wn.get_node(j).base_demand > 0]
+        node_name = str(lrng.choice(served))
         lo, hi = g["leak_onset_days"]
         onset = int(lrng.integers(lo * 48, hi * 48))
         ltype = str(lrng.choice(g["leak_types"]))
@@ -208,7 +211,7 @@ def build_scenario(idx, cfg):
             print(f"scenario {idx} attempt {attempt}: solver failed ({exc}); redrawing", flush=True)
             continue
         pres = res.node["pressure"][wn.junction_name_list].to_numpy()[:steps]
-        if pres.shape[0] < steps or not (pres > 0).all():
+        if pres.shape[0] < steps or not (pres[:, [j in served for j in wn.junction_name_list]] > 0).all():
             print(f"scenario {idx} attempt {attempt}: non-positive pressure; redrawing", flush=True)
             continue
 
