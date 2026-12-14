@@ -133,8 +133,9 @@ to `results/config_used.yaml`.
 - Scenario generator: ported from **LeakDB** (Vrachimis, Kyriakou, Eliades and
   Polycarpou, 2018, *LeakDB: A benchmark dataset for leakage diagnosis in water
   distribution networks*, WDSA/CCWI). `src/generate_scenarios.py` and the files in
-  `data/base/` are derived from LeakDB and are licensed under **EUPL-1.2**
-  (see `data/base/LeakDB_LICENSE.md`).
+  `data/base/` are derived from LeakDB and are licensed under **EUPL-1.2** (see
+  `data/base/LeakDB_LICENSE.md`), except `Net3_base.inp`, which is derived from the copy
+  distributed with WNTR.
 - Hydraulic simulation: **WNTR** (Klise et al., 2018, *A software framework for
   assessing the resilience of drinking water systems to disasters*, Environmental
   Modelling & Software).
