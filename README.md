@@ -29,6 +29,7 @@ training on one family of damage. `scripts/round20.py run` pretrains with 600 ex
 shipped with WNTR), and `scripts/round21.py run 4 second large` repeats it with leaks matched in relative size to Hanoi.
 `scripts/round22.py` repeats the main comparisons on ten new sets of 300 scenarios, then with 10% daily demand variation, and
 `scripts/round23.py` trains with 5% of the labels on the same ten sets. The main outcomes of both were fixed, and committed, before they ran.
+`scripts/round24.py` adds a CUSUM baseline on the same sets, scored against the saved round-22 results, after a reviewer asked about classical change-point detection.
 `scripts/event_chance.py` and `scripts/round16_small_chance.py` compare event recall with the share of leaks that false
 alarms alone would appear to find, and `scripts/small_leak_twins.py` compares each small leak with the same scenario without it. Run
 `rule_baseline.py` before `analyse_round5.py`, which reads its output. The quick start below is the first, single-split

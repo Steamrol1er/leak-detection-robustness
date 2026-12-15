@@ -40,7 +40,20 @@ def night_score(xw, ends, ch, C, night, window):
     return np.where(n > 0, (xw[:, ch] * m).sum(1) / np.maximum(n, 1), 0.0)
 
 
-def fit_rule(cfg, norm, groups, rule, val):
+def cusum(r, ok, k):
+    """One-sided upper CUSUM, S_t = max(0, S_{t-1} + r_t - k); a missing reading (ok False) leaves S unchanged."""
+    s, out = 0.0, []
+    for v, o in zip(r.tolist(), ok.tolist()):
+        if o:
+            s = max(0.0, s + v - k)
+        out.append(s)
+    return np.array(out)
+
+
+assert cusum(np.array([1., 3., 0., 5.]), np.array([1, 1, 0, 1]), 1.).tolist() == [0., 2., 2., 6.]
+
+
+def fit_rule(cfg, norm, groups, rule, val, k=0.5):
     """Threshold a rule on clean validation scenarios. Returns (score_fn, thr); score_fn(s, x, m) gives squashed
     window scores in (0, 1), window labels and window end steps for one scenario's (possibly damaged) signals."""
     C, inlet = len(groups["pressure"]) + len(groups["flow"]), groups["flow"][0]  # link 1 = reservoir inlet
@@ -51,7 +64,7 @@ def fit_rule(cfg, norm, groups, rule, val):
     def residual(s, x):
         """Inlet flow minus its time-of-day profile from the clean reference days (as utilities compare with history)."""
         clean = norm.scenario(s)[:ref, inlet].reshape(-1, day).mean(0)
-        if rule == "weekday_night":  # each night against the same weekday of the first week (no leak starts before day 7)
+        if rule in ("weekday_night", "weekday_cusum"):  # each step against the same weekday of the first week (no leak starts before day 7)
             clean = norm.scenario(s)[:7 * day, inlet]
         x = x.copy()
         x[:, inlet] -= np.tile(clean, len(x) // len(clean) + 1)[:len(x)]
@@ -61,6 +74,8 @@ def fit_rule(cfg, norm, groups, rule, val):
         xw, yw, ends = scenario_windows(s, norm, cfg, stride, x_override=residual(s, x), mask_override=m)
         if rule == "six_hour":
             return score(xw, inlet, C), yw, ends
+        if rule == "weekday_cusum":  # CUSUM of every inlet reading's weekday residual; log keeps the threshold grid usable
+            return np.log1p(cusum(residual(s, x)[:, inlet] / sigma, m[:, inlet] > 0, k)[ends]), yw, ends
         clean = norm.scenario(s)[:ref, inlet].reshape(-1, day).mean(0)  # night = the quietest 4 h of the reference profile
         start = int(np.argmin([np.take(clean, range(i, i + 8), mode="wrap").mean() for i in range(day)]))
         night = (start + np.arange(8)) % day
@@ -71,6 +86,9 @@ def fit_rule(cfg, norm, groups, rule, val):
             p = pd.Series(np.where(seen, p, np.nan)).ffill().fillna(0.0).to_numpy()
         return p, yw, ends
 
+    # CUSUM units: SD of the clean residual after the reference week in leak-free validation scenarios; k in those units, 0.5 by default
+    sigma = np.concatenate([residual(s, norm.scenario(s))[7 * day:, inlet] for s in val if not s.has_leak]).std() \
+        if rule == "weekday_cusum" else 1.0
     pv, yv = [], []
     for s in val:
         x = norm.scenario(s)
@@ -79,6 +97,7 @@ def fit_rule(cfg, norm, groups, rule, val):
     pv, yv = np.concatenate(pv), np.concatenate(yv)
     # choose_threshold scans 0.05-0.95, so map scores to (0, 1) monotonically first (ranks are unchanged)
     lo, hi = np.percentile(pv, 0.5), np.percentile(pv, 99.5)
+    hi = max(hi, lo + 1e-9)  # a rule that never fires on validation (large CUSUM k) would divide by zero
 
     def score_fn(s, x, m):
         p, yw, ends = raw(s, x, m)
