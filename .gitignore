@@ -5,3 +5,4 @@ docs/
 CLAUDE.md
 __pycache__/
 *.pyc
+data/battledim*/
